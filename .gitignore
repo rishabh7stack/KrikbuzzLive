@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+**/application.properties
+**/application.yml
+**/application.yaml
+**/target/
+**/node_modules/
+**/dist/
+**/*.log
+.idea/
+.vscode/
+.DS_Store
+*.iml
+**/build/
