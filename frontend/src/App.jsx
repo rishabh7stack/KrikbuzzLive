@@ -28,6 +28,7 @@ function App() {
   const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState("");
   const [currentUser, setCurrentUser] = useState(() => {
@@ -1317,7 +1318,31 @@ case "Dashboard":
             </label>
             <label style={{ display: "grid", gap: 7, color: "#cbd5e1", fontSize: 13 }}>
               Password
-              <input type="password" value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder="Enter password" autoComplete={authMode === "login" ? "current-password" : "new-password"} required minLength={6} style={authInputStyle} />
+              <div style={{ position: "relative", width: "100%" }}>
+                <input
+                  type={showAuthPassword ? "text" : "password"}
+                  value={authPassword}
+                  onChange={e => setAuthPassword(e.target.value)}
+                  placeholder="Enter password"
+                  autoComplete={authMode === "login" ? "current-password" : "new-password"}
+                  required
+                  minLength={6}
+                  style={{ ...authInputStyle, paddingRight: 76 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAuthPassword(visible => !visible)}
+                  aria-label={showAuthPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showAuthPassword}
+                  style={{
+                    position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)",
+                    border: 0, padding: "5px 3px", background: "transparent",
+                    color: "#36dfa2", fontSize: 12, fontWeight: 700, cursor: "pointer"
+                  }}
+                >
+                  {showAuthPassword ? "Hide" : "Show"}
+                </button>
+              </div>
             </label>
 
             {authError && <p role="alert" style={{ margin: 0, color: "#f87171", fontSize: 13 }}>{authError}</p>}
