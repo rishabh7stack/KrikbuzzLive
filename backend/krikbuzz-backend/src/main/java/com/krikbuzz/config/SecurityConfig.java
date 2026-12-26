@@ -133,6 +133,12 @@ public class SecurityConfig {
                                 "/api/admin/commentary/**"
                         ).hasRole("ADMIN")
 
+                        // Only ADMIN can retry failed AI commentary jobs
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/admin/commentary/**"
+                        ).hasRole("ADMIN")
+
                         // All other API endpoints require login
                         .anyRequest().authenticated()
                 )
