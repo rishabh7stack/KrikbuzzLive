@@ -168,6 +168,18 @@ public class MatchController {
                     .replaceAll("\\s+", " ")
                     .trim();
 
+            // Handle simple greetings locally instead of spending Gemini quota.
+            if (isSimpleGreeting(normalizedQuestion)) {
+                return ResponseEntity.ok(
+                        Map.of(
+                                "answer",
+                                "Hi! I'm Krikbuzz AI. Ask me about the current score, run rate, innings, or match situation.",
+                                "source",
+                                "local-greeting"
+                        )
+                );
+            }
+
             // Do not invent player-level statistics.
             if (asksForUnsupportedPlayerData(normalizedQuestion)) {
                 return unavailableResponse(
@@ -356,6 +368,15 @@ public class MatchController {
                     )
             );
         }
+    }
+
+    private boolean isSimpleGreeting(String question) {
+        return switch (question) {
+            case "hi", "hii", "hiii", "hello", "hey", "hey there",
+                    "good morning", "good afternoon", "good evening",
+                    "thanks", "thank you", "thx" -> true;
+            default -> false;
+        };
     }
 
     private boolean asksForUnsupportedPlayerData(String question) {
