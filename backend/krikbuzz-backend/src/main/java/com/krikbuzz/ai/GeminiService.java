@@ -27,10 +27,10 @@ public class GeminiService {
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
 
-    @Value("${app.gemini.api-key}")
+    @Value("${app.gemini.api-key:}")
     private String apiKey;
 
-    @Value("${app.gemini.model}")
+    @Value("${app.gemini.model:gemini-2.5-flash}")
     private String model;
 
     @Value("${app.gemini.rate-limit-cooldown-ms:86400000}")
