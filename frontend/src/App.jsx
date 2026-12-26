@@ -624,21 +624,42 @@ window.addEventListener("online", handleOnline);
 
         await fetchMatchScore();
 
-        const seqResponse = await fetch(
-          `${API}/api/matches/demo/balls/latest-seq`,
-          { headers: getHeaders() }
+        // Restore saved delivery history before opening the live stream.
+        const historyResponse = await fetch(
+          `${API}/api/matches/demo/balls?since=0`,
+          { headers: getHeaders(), cache: "no-store" }
         );
 
-        if (!seqResponse.ok) {
-          throw new Error("Unable to fetch latest sequence.");
+        if (!historyResponse.ok) {
+          throw new Error("Unable to fetch match commentary history.");
         }
 
-        const seqData = await seqResponse.json();
+        const historyData = await historyResponse.json();
+        const savedBalls = Array.isArray(historyData.balls)
+          ? historyData.balls
+          : [];
 
         if (!activeRef.current) return;
 
-        lastSeqRef.current = Number(seqData.latestSeq || 0);
+        const restoredCommentaries = savedBalls
+          .map(ball => ({
+            seq: Number(ball.seq),
+            overNumber: ball.overNumber,
+            ballNumber: ball.ballNumber,
+            runs: ball.runs,
+            wicket: ball.wicket,
+            commentary: ball.commentary || "Delivery received."
+          }))
+          .sort((a, b) => b.seq - a.seq)
+          .slice(0, 50);
 
+        setCommentaries(restoredCommentaries);
+        lastSeqRef.current = savedBalls.reduce(
+          (latest, ball) => Math.max(latest, Number(ball.seq) || 0),
+          0
+        );
+
+        // WebSocket now streams only deliveries newer than restored history.
         connectWebSocket();
 
         await fetchLeaderboard();
