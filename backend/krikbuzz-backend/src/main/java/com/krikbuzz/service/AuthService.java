@@ -23,13 +23,14 @@ public class AuthService {
     }
 
     public AppUser register(String name, String email, String password) {
-        if (userRepository.existsByEmail(email)) {
+        String normalizedEmail = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new IllegalArgumentException("Email already registered");
         }
 
         AppUser user = new AppUser();
         user.setName(name);
-        user.setEmail(email);
+        user.setEmail(normalizedEmail);
         user.setPassword(passwordEncoder.encode(password));
         user.setRole(UserRole.FAN);
 
@@ -37,7 +38,8 @@ public class AuthService {
     }
 
     public AppUser login(String email, String password) {
-        AppUser user = userRepository.findByEmail(email)
+        String normalizedEmail = email == null ? "" : email.trim();
+        AppUser user = userRepository.findByEmailIgnoreCase(normalizedEmail)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Invalid email or password"));
 
