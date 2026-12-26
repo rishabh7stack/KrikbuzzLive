@@ -504,7 +504,46 @@ const connectWebSocket = () => {
           ...previous
         ].slice(0, 50));
 
-        fetchMatchScore();
+        // Update the visible score from the same WebSocket delivery.
+        // This avoids waiting for the next HTTP polling response.
+        const ballRuns = Number(ball.runs || 0);
+        const ballIsLegal = ball.legalDelivery !== false;
+        const ballIsWicket = Boolean(ball.wicket);
+
+        setCurrentInnings(Number(ball.innings || 1));
+        setScore(previous => {
+          const sameInnings =
+            Number(previous.matchCycle) === Number(ball.matchCycle) &&
+            Number(previous.innings || currentInnings) === Number(ball.innings || 1);
+
+          if (!sameInnings) {
+            // Innings/cycle transitions need an authoritative server snapshot.
+            return previous;
+          }
+
+          const runs = Number(previous.runs || 0) + ballRuns;
+          const wickets = Number(previous.wickets || 0) + (ballIsWicket ? 1 : 0);
+          const legalBalls = Number(previous.legalBalls || 0) + (ballIsLegal ? 1 : 0);
+          const overs = Math.floor(legalBalls / 6);
+          const ballsInOver = legalBalls % 6;
+
+          return {
+            ...previous,
+            runs,
+            wickets,
+            legalBalls,
+            overs: `${overs}.${ballsInOver}`,
+            runRate: legalBalls === 0 ? 0 : Math.round((runs * 6 / legalBalls) * 100) / 100
+          };
+        });
+
+        // Reconcile innings/cycle changes against the database.
+        if (
+          Number(score.matchCycle) !== Number(ball.matchCycle) ||
+          Number(score.innings || currentInnings) !== Number(ball.innings || 1)
+        ) {
+          fetchMatchScore();
+        }
       }
 
       if (message.type === "commentary") {
