@@ -600,11 +600,21 @@ window.addEventListener("online", handleOnline);
           throw new Error(`Match API error: ${response.status}`);
         }
 
-        const matches = await response.json();
-        const demo = matches.find(item => item.id === "demo");
+        let matches = await response.json();
+        let demo = matches.find(item => item.id === "demo");
 
+        // Create the demo match once when a fresh production database is empty.
         if (!demo) {
-          throw new Error("Demo match not found.");
+          const createResponse = await fetch(`${API}/api/matches/demo`, {
+            method: "POST",
+            headers: getHeaders()
+          });
+
+          if (!createResponse.ok) {
+            throw new Error(`Demo match initialization failed: ${createResponse.status}`);
+          }
+
+          demo = await createResponse.json();
         }
 
         if (!activeRef.current) return;
