@@ -5,6 +5,7 @@ import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.Ball.CommentaryStatus;
 import com.krikbuzz.handler.CricketWebSocketHandler;
 import com.krikbuzz.repository.BallRepository;
+import com.krikbuzz.repository.MatchRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,21 +22,29 @@ public class BallService {
     private static final int MAX_WICKETS = 10;
 
     private final BallRepository ballRepository;
+    private final MatchRepository matchRepository;
     private final CricketWebSocketHandler webSocketHandler;
     private final PredictionService predictionService;
 
     public BallService(
             BallRepository ballRepository,
+            MatchRepository matchRepository,
             CricketWebSocketHandler webSocketHandler,
             PredictionService predictionService) {
 
         this.ballRepository = ballRepository;
+        this.matchRepository = matchRepository;
         this.webSocketHandler = webSocketHandler;
         this.predictionService = predictionService;
     }
 
     @Transactional
     public Ball generateBall(String matchId) {
+
+        // Serialize generation across backend instances sharing the same database.
+        // The row lock remains held until this transaction commits.
+        matchRepository.findByIdForUpdate(matchId)
+                .orElseThrow(() -> new IllegalStateException("Match not found: " + matchId));
 
         // Fetch only the latest ball instead of loading full history.
         Ball latestBall = ballRepository
