@@ -36,7 +36,7 @@ public class GeminiService {
     @Value("${app.gemini.rate-limit-cooldown-ms:86400000}")
     private long rateLimitCooldownMs;
 
-    private static final long REQUEST_GAP_MS = 15_000L;
+    private static final long REQUEST_GAP_MS = 12_500L;
     private static final long SERVER_ERROR_COOLDOWN_MS = 30_000L;
 
     private long lastRequestTime = 0L;
