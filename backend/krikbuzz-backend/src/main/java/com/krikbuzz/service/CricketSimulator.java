@@ -25,6 +25,9 @@ public class CricketSimulator {
     private final AtomicBoolean simulationRunning =
             new AtomicBoolean(false);
 
+    @org.springframework.beans.factory.annotation.Value("${krikbuzz.simulator.enabled:true}")
+    private boolean simulatorEnabled;
+
     public CricketSimulator(
             BallService ballService,
             MatchRepository matchRepository) {
@@ -35,6 +38,11 @@ public class CricketSimulator {
 
     @Scheduled(fixedRate = 3000, initialDelay = 1000)
     public void simulateMatch() {
+
+        // Only the designated primary backend should generate demo balls.
+        if (!simulatorEnabled) {
+            return;
+        }
 
         // Prevent overlapping simulation calls.
         if (!simulationRunning.compareAndSet(false, true)) {
