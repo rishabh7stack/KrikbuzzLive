@@ -47,9 +47,21 @@ public class SecurityConfig {
 
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(
-                java.util.Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(origin -> !origin.isEmpty()).toList()
+        java.util.List<String> origins = new java.util.ArrayList<>(
+                java.util.List.of(
+                        "http://localhost:5173",
+                        "https://krikbuzz-live-2027.netlify.app"
+                )
         );
+        java.util.Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .forEach(origin -> {
+                    if (!origins.contains(origin)) {
+                        origins.add(origin);
+                    }
+                });
+        configuration.setAllowedOrigins(origins);
 
         configuration.setAllowedMethods(
                 List.of("GET", "POST", "PUT", "PATCH",
