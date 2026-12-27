@@ -754,6 +754,13 @@ window.addEventListener("online", handleOnline);
     let leaderboardInterval;
 
     const initialize = async () => {
+      if (!navigator.onLine) {
+        setLoading(false);
+        setApiError("");
+        setConnectionStatus("DISCONNECTED");
+        return;
+      }
+
       try {
         const response = await fetch(
           `${API}/api/matches`,
@@ -1618,6 +1625,16 @@ case "Dashboard":
       </aside>
 
       <main className="main">
+        {isOffline && (
+          <div role="status" aria-live="polite" style={{
+            margin: "0 0 16px", padding: "12px 16px", borderRadius: 10,
+            border: "1px solid #8b6b32", background: "rgba(139,107,50,.14)",
+            color: "#f4d58d", fontSize: 13
+          }}>
+            You’re offline. Showing the last saved scorecard; live scores, predictions, chat and Match AI will resume when internet returns.
+          </div>
+        )}
+
         <header className="topbar">
           <div>
             <span className="breadcrumb">
