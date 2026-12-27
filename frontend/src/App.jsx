@@ -45,6 +45,9 @@ function App() {
   const [aiMessages, setAiMessages] = useState([]);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const recognitionRef = useRef(null);
 
   const [match, setMatch] = useState(null);
   const [score, setScore] = useState(INITIAL_SCORE);
@@ -200,11 +203,59 @@ function App() {
         role: "assistant", text: data.answer || "I couldn't generate an answer right now.",
         source: data.source || "match-data"
       }]);
+      if (voiceEnabled && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(data.answer || "I could not generate an answer right now.");
+        utterance.lang = "en-IN";
+        utterance.rate = 1;
+        window.speechSynthesis.speak(utterance);
+      }
     } catch (error) {
       setAiError(error.message || "Unable to reach Match AI.");
     } finally {
       setAiLoading(false);
     }
+  };
+
+  const startVoiceQuestion = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setAiError("Voice input is not supported in this browser. Try Chrome on Android or desktop.");
+      return;
+    }
+    if (aiLoading) return;
+    window.speechSynthesis?.cancel();
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognitionRef.current = recognition;
+    recognition.onstart = () => setVoiceListening(true);
+    recognition.onerror = (event) => {
+      setVoiceListening(false);
+      setAiError(event.error === "not-allowed"
+        ? "Microphone permission denied. Allow microphone access and try again."
+        : "Voice input failed. Please try again or type your question.");
+    };
+    recognition.onend = () => setVoiceListening(false);
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setAiQuestion(transcript);
+        askMatchAI(null, transcript);
+      }
+    };
+    try {
+      recognition.start();
+    } catch {
+      setVoiceListening(false);
+      setAiError("Could not start microphone. Please try again.");
+    }
+  };
+
+  const stopVoiceOutput = () => {
+    window.speechSynthesis?.cancel();
+    setVoiceEnabled(false);
   };
 
   // ---------------- SCORE API ----------------
@@ -1195,7 +1246,20 @@ window.addEventListener("online", handleOnline);
             <input value={aiQuestion} onChange={event => setAiQuestion(event.target.value)} placeholder="Ask Match AI..." maxLength={500} aria-label="Ask Match AI" />
             <button type="submit" disabled={!aiQuestion.trim() || aiLoading} aria-label="Send question">{aiLoading ? "…" : "➤"}</button>
           </form>
-          <small className="ai-disclaimer">Answers are generated from available match data.</small>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}>
+            <button type="button" className="view-all" onClick={voiceListening ? () => recognitionRef.current?.stop() : startVoiceQuestion} disabled={aiLoading}>
+              {voiceListening ? "■ Stop listening" : "🎙 Ask by voice"}
+            </button>
+            <button type="button" className="view-all" onClick={() => {
+              const next = !voiceEnabled;
+              setVoiceEnabled(next);
+              if (!next) window.speechSynthesis?.cancel();
+            }}>
+              {voiceEnabled ? "🔊 Voice answers on" : "🔇 Voice answers off"}
+            </button>
+            <button type="button" className="view-all" onClick={stopVoiceOutput}>Stop speaking</button>
+          </div>
+          <small className="ai-disclaimer">Ask by voice using your microphone. Match AI answers can be read aloud. Voice input availability depends on browser support and microphone permission.</small>
         </section>
 
         <section className="panel leaderboard-panel">
