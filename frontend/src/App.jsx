@@ -48,6 +48,7 @@ function App() {
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const recognitionRef = useRef(null);
+  const voiceTranscriptRef = useRef("");
 
   const [match, setMatch] = useState(null);
   const [score, setScore] = useState(INITIAL_SCORE);
@@ -223,28 +224,53 @@ function App() {
       setAiError("Voice input is not supported in this browser. Try Chrome on Android or desktop.");
       return;
     }
-    if (aiLoading) return;
+    if (aiLoading || voiceListening) return;
+
     window.speechSynthesis?.cancel();
+    voiceTranscriptRef.current = "";
     const recognition = new SpeechRecognition();
     recognition.lang = "en-IN";
-    recognition.interimResults = false;
+    recognition.continuous = true;
+    recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognitionRef.current = recognition;
-    recognition.onstart = () => setVoiceListening(true);
+
+    recognition.onstart = () => {
+      setAiError("");
+      setVoiceListening(true);
+    };
     recognition.onerror = (event) => {
       setVoiceListening(false);
-      setAiError(event.error === "not-allowed"
-        ? "Microphone permission denied. Allow microphone access and try again."
-        : "Voice input failed. Please try again or type your question.");
+      if (event.error === "not-allowed") {
+        setAiError("Microphone permission denied. Allow microphone access and try again.");
+      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+        setAiError("Voice input failed. Please try again or type your question.");
+      }
     };
-    recognition.onend = () => setVoiceListening(false);
     recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      // Keep only finalized speech segments. Interim results can change as you speak.
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) {
+          const phrase = result[0]?.transcript?.trim();
+          if (phrase) {
+            voiceTranscriptRef.current = [voiceTranscriptRef.current, phrase].filter(Boolean).join(" ");
+          }
+        }
+      }
+    };
+    recognition.onend = () => {
+      setVoiceListening(false);
+      const transcript = voiceTranscriptRef.current.trim();
+      voiceTranscriptRef.current = "";
+      recognitionRef.current = null;
+      // Submit once, after listening has ended, rather than sending each speech segment.
       if (transcript) {
         setAiQuestion(transcript);
         askMatchAI(null, transcript);
       }
     };
+
     try {
       recognition.start();
     } catch {
@@ -252,7 +278,6 @@ function App() {
       setAiError("Could not start microphone. Please try again.");
     }
   };
-
   const stopVoiceOutput = () => {
     window.speechSynthesis?.cancel();
     setVoiceEnabled(false);
