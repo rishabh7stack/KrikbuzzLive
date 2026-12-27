@@ -864,7 +864,7 @@ window.addEventListener("online", handleOnline);
         socketRef.current.close();
       }
     };
-  }, [fetchMatchScore, fetchLeaderboard, fetchChatMessages, isAuthenticated]);
+  }, [fetchMatchScore, fetchLeaderboard, fetchChatMessages, isAuthenticated, isOffline]);
 
   // Reset prediction selection only when the target over changes.
   useEffect(() => {
