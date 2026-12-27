@@ -17,6 +17,7 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.Duration;
 
 @Service
 public class GeminiService {
@@ -36,10 +37,8 @@ public class GeminiService {
     @Value("${app.gemini.rate-limit-cooldown-ms:86400000}")
     private long rateLimitCooldownMs;
 
-    private static final long REQUEST_GAP_MS = 12_500L;
     private static final long SERVER_ERROR_COOLDOWN_MS = 30_000L;
 
-    private long lastRequestTime = 0L;
     private volatile long geminiCooldownUntil = 0L;
 
     public GeminiService(
@@ -68,10 +67,10 @@ public class GeminiService {
         );
     }
 
-    public synchronized String generateResponse(String prompt) {
+    public String generateResponse(String prompt) {
 
+        long requestStartedAt = System.currentTimeMillis();
         try {
-            long now = System.currentTimeMillis();
 
             if (isCoolingDown()) {
                 throw new IllegalStateException(
@@ -92,14 +91,6 @@ public class GeminiService {
                 );
             }
 
-            long waitTime = REQUEST_GAP_MS - (now - lastRequestTime);
-
-            if (waitTime > 0) {
-                Thread.sleep(waitTime);
-            }
-
-            lastRequestTime = System.currentTimeMillis();
-
             Map<String, Object> request = Map.of(
                     "contents", List.of(
                             Map.of(
@@ -107,6 +98,10 @@ public class GeminiService {
                                             Map.of("text", prompt)
                                     )
                             )
+                    ),
+                    "generationConfig", Map.of(
+                            "maxOutputTokens", 256,
+                            "temperature", 0.2
                     )
             );
 
@@ -116,7 +111,7 @@ public class GeminiService {
                     .bodyValue(request)
                     .retrieve()
                     .bodyToMono(Map.class)
-                    .block();
+                    .block(Duration.ofSeconds(30));
 
             if (response == null) {
                 throw new IllegalStateException(
@@ -176,7 +171,8 @@ public class GeminiService {
                 );
             }
 
-            log.info("Gemini response generated successfully.");
+            log.info("Gemini response generated successfully in {} ms.",
+                    System.currentTimeMillis() - requestStartedAt);
 
             return result.toString().trim();
 
@@ -218,14 +214,11 @@ public class GeminiService {
                     e
             );
 
-        } catch (InterruptedException e) {
-
-            Thread.currentThread().interrupt();
-
-            throw new IllegalStateException(
-                    "Gemini request interrupted.",
-                    e
-            );
+        } catch (RuntimeException e) {
+            log.warn("Gemini request failed after {} ms: {}",
+                    System.currentTimeMillis() - requestStartedAt,
+                    e.getMessage());
+            throw e;
         }
     }
 
