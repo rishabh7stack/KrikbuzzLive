@@ -25,6 +25,10 @@ The demo match is a simulated India vs Australia T20 fixture. It is not an offic
 | Leaderboard | Match leaderboard endpoint | Implemented; end-to-end production verification pending |
 | Fan chat | Persisted match chat plus live WebSocket broadcast | Implemented; end-to-end production verification pending |
 | Admin commentary monitoring | Queue inspection and retry endpoints | Implemented; requires ADMIN role |
+| Voice Ask the Match | Browser speech recognition with automatic submit after 3 seconds of silence; spoken AI replies | Implemented; browser speech support and microphone permission required |
+| PWA install support | Web app manifest, install icons, service worker and cached app shell | Implemented in repository; production deployment and install verification pending |
+| Offline scorecard | Last saved match score, innings, overs and run rate stored locally and shown offline | Implemented in repository; offline browser verification pending |
+| Wicket push alerts | Opt-in browser notification permission and service-worker notifications on wicket events | Implemented in repository; requires notification permission and a supported browser; production verification pending |
 
 ## Architecture at a glance
 
