@@ -62,7 +62,9 @@ function App() {
   const [offlineSnapshot] = useState(readOfflineSnapshot);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState(
-    typeof Notification !== "undefined" && Notification.permission === "granted"
+    typeof Notification !== "undefined" &&
+    Notification.permission === "granted" &&
+    localStorage.getItem("krikbuzz_wicket_alerts") !== "off"
   );
   const [wicketAlertMessage, setWicketAlertMessage] = useState("");
   const [match, setMatch] = useState(() => offlineSnapshot?.match || null);
@@ -132,8 +134,14 @@ function App() {
   }, [match, score, currentInnings]);
 
   const enableWicketAlerts = async () => {
-    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-      setWicketAlertMessage("This browser does not support wicket notifications.");
+    if (wicketAlertsEnabled) {
+      localStorage.setItem("krikbuzz_wicket_alerts", "off");
+      setWicketAlertsEnabled(false);
+      setWicketAlertMessage("Wicket alerts are turned off.");
+      return;
+    }
+    if (!("Notification" in window)) {
+      setWicketAlertMessage("This browser does not support notifications.");
       return;
     }
     try {
@@ -142,19 +150,27 @@ function App() {
         : Notification.permission;
       if (permission !== "granted") {
         setWicketAlertsEnabled(false);
-        setWicketAlertMessage("Allow notifications in browser settings to receive wicket alerts.");
+        setWicketAlertMessage("Notifications are blocked. Allow them in Chrome site settings, then try again.");
         return;
       }
-      const registration = await navigator.serviceWorker.ready;
-      await registration.showNotification("Krikbuzz wicket alerts enabled", {
-        body: "You’ll get an alert when a wicket falls while the live match is open.",
+      localStorage.setItem("krikbuzz_wicket_alerts", "on");
+      setWicketAlertsEnabled(true);
+      const options = {
+        body: "You’ll get an alert when a wicket falls while Krikbuzz Live is open.",
         icon: "/pwa-icon.svg",
         tag: "krikbuzz-wicket-ready"
-      });
-      setWicketAlertsEnabled(true);
-      setWicketAlertMessage("Wicket alerts are enabled.");
-    } catch {
-      setWicketAlertMessage("Could not enable notifications. Check browser permission and try again.");
+      };
+      const registration = "serviceWorker" in navigator
+        ? await navigator.serviceWorker.getRegistration()
+        : null;
+      if (registration) await registration.showNotification("Krikbuzz alerts enabled", options);
+      else new Notification("Krikbuzz alerts enabled", options);
+      setWicketAlertMessage("Test notification sent. Keep Krikbuzz open during the live match for wicket alerts.");
+    } catch (error) {
+      console.error("Could not enable wicket notifications:", error);
+      setWicketAlertsEnabled(false);
+      localStorage.setItem("krikbuzz_wicket_alerts", "off");
+      setWicketAlertMessage("Could not show a test notification. Check Chrome notification settings.");
     }
   };
 
@@ -649,7 +665,12 @@ const connectWebSocket = () => {
 
         // Notification.permission is the source of truth. Do not depend on
         // React state captured when the WebSocket was first connected.
-        if (ball.wicket && "Notification" in window && Notification.permission === "granted") {
+        if (
+          ball.wicket &&
+          "Notification" in window &&
+          Notification.permission === "granted" &&
+          localStorage.getItem("krikbuzz_wicket_alerts") !== "off"
+        ) {
           const notificationOptions = {
             body: ball.commentary || `Wicket in innings ${ball.innings || currentInnings} at over ${ball.overNumber ?? "—"}.`,
             icon: "/pwa-icon.svg",
@@ -1740,7 +1761,7 @@ case "Dashboard":
           <div className="top-actions">
             <span className="live-pill"><i /> LIVE</span>
             <button type="button" className="view-all" onClick={enableWicketAlerts} title="Enable browser notifications for wickets">
-              {wicketAlertsEnabled ? "🔔 Wicket alerts on" : "🔔 Enable alerts"}
+              {wicketAlertsEnabled ? "🔔 Alerts on · Turn off" : "🔔 Enable wicket alerts"}
             </button>
             <div className="profile-wrap">
               <button type="button" className="profile-trigger" onClick={() => setProfileOpen(open => !open)} aria-expanded={profileOpen} aria-label="Open account menu">
