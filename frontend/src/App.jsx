@@ -61,6 +61,10 @@ function App() {
 
   const [offlineSnapshot] = useState(readOfflineSnapshot);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState(
+    typeof Notification !== "undefined" && Notification.permission === "granted"
+  );
+  const [wicketAlertMessage, setWicketAlertMessage] = useState("");
   const [match, setMatch] = useState(() => offlineSnapshot?.match || null);
   const [score, setScore] = useState(() => offlineSnapshot?.score || INITIAL_SCORE);
 
@@ -126,6 +130,33 @@ function App() {
       // Keep the live experience working if browser storage is unavailable.
     }
   }, [match, score, currentInnings]);
+
+  const enableWicketAlerts = async () => {
+    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+      setWicketAlertMessage("This browser does not support wicket notifications.");
+      return;
+    }
+    try {
+      const permission = Notification.permission === "default"
+        ? await Notification.requestPermission()
+        : Notification.permission;
+      if (permission !== "granted") {
+        setWicketAlertsEnabled(false);
+        setWicketAlertMessage("Allow notifications in browser settings to receive wicket alerts.");
+        return;
+      }
+      const registration = await navigator.serviceWorker.ready;
+      await registration.showNotification("Krikbuzz wicket alerts enabled", {
+        body: "You’ll get an alert when a wicket falls while the live match is open.",
+        icon: "/pwa-icon.svg",
+        tag: "krikbuzz-wicket-ready"
+      });
+      setWicketAlertsEnabled(true);
+      setWicketAlertMessage("Wicket alerts are enabled.");
+    } catch {
+      setWicketAlertMessage("Could not enable notifications. Check browser permission and try again.");
+    }
+  };
 
   const getHeaders = () => {
     const token = sessionStorage.getItem("krikbuzz_token");
@@ -615,6 +646,16 @@ const connectWebSocket = () => {
         if (sequence <= lastSeqRef.current) return;
 
         lastSeqRef.current = sequence;
+
+        if (ball.wicket && wicketAlertsEnabled && "Notification" in window && Notification.permission === "granted") {
+          navigator.serviceWorker.ready.then(registration => registration.showNotification("WICKET! · Krikbuzz Live", {
+            body: ball.commentary || `Wicket in innings ${ball.innings || currentInnings} at over ${ball.overNumber ?? "—"}.`,
+            icon: "/pwa-icon.svg",
+            badge: "/pwa-icon.svg",
+            tag: `krikbuzz-wicket-${message.seq}`,
+            data: { url: "/" }
+          })).catch(error => console.warn("Wicket notification failed:", error));
+        }
 
         setCommentaries(previous => [
           {
@@ -1682,6 +1723,9 @@ case "Dashboard":
 
           <div className="top-actions">
             <span className="live-pill"><i /> LIVE</span>
+            <button type="button" className="view-all" onClick={enableWicketAlerts} title="Enable browser notifications for wickets">
+              {wicketAlertsEnabled ? "🔔 Wicket alerts on" : "🔔 Enable alerts"}
+            </button>
             <div className="profile-wrap">
               <button type="button" className="profile-trigger" onClick={() => setProfileOpen(open => !open)} aria-expanded={profileOpen} aria-label="Open account menu">
                 <span className="user-avatar">{(currentUser?.name || currentUser?.email || "R").charAt(0).toUpperCase()}</span>
@@ -1700,6 +1744,7 @@ case "Dashboard":
           </div>
         </header>
 
+        {wicketAlertMessage && <p role="status" className="muted-copy" style={{ margin: "0 0 12px" }}>{wicketAlertMessage}</p>}
         {renderPage()}
 
         <footer>
