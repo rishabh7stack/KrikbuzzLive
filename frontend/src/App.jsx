@@ -13,6 +13,14 @@ const INITIAL_SCORE = {
   matchCycle: 1
 };
 
+const readOfflineSnapshot = () => {
+  try {
+    return JSON.parse(localStorage.getItem("krikbuzz_offline_scorecard") || "null");
+  } catch {
+    return null;
+  }
+};
+
 const authInputStyle = {
   width: "100%", padding: "13px 14px", borderRadius: 9,
   border: "1px solid #34435a", background: "#0c1422",
@@ -51,10 +59,12 @@ function App() {
   const voiceTranscriptRef = useRef("");
   const voiceSilenceTimerRef = useRef(null);
 
-  const [match, setMatch] = useState(null);
-  const [score, setScore] = useState(INITIAL_SCORE);
+  const [offlineSnapshot] = useState(readOfflineSnapshot);
+  const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  const [match, setMatch] = useState(() => offlineSnapshot?.match || null);
+  const [score, setScore] = useState(() => offlineSnapshot?.score || INITIAL_SCORE);
 
-  const [currentInnings, setCurrentInnings] = useState(1);
+  const [currentInnings, setCurrentInnings] = useState(() => offlineSnapshot?.currentInnings || 1);
   const [nextEligibleOver, setNextEligibleOver] = useState(0);
   const [inningsComplete, setInningsComplete] = useState(false);
 
@@ -92,6 +102,30 @@ function App() {
   const activeRef = useRef(true);
 
   const predictionKey = `${score.matchCycle}-${currentInnings}-${nextEligibleOver}`;
+
+  useEffect(() => {
+    const updateOnlineStatus = () => setIsOffline(!navigator.onLine);
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+    return () => {
+      window.removeEventListener("online", updateOnlineStatus);
+      window.removeEventListener("offline", updateOnlineStatus);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!match) return;
+    try {
+      localStorage.setItem("krikbuzz_offline_scorecard", JSON.stringify({
+        match,
+        score,
+        currentInnings,
+        savedAt: new Date().toISOString()
+      }));
+    } catch {
+      // Keep the live experience working if browser storage is unavailable.
+    }
+  }, [match, score, currentInnings]);
 
   const getHeaders = () => {
     const token = sessionStorage.getItem("krikbuzz_token");
@@ -1254,7 +1288,7 @@ window.addEventListener("online", handleOnline);
           <div className="ai-heading">
             <div className="ai-brand-mark">✦</div>
             <div><h3>Match AI</h3><small>Your live cricket companion</small></div>
-            <span className="ai-status"><i /> ONLINE</span>
+            <span className="ai-status"><i /> {isOffline ? "OFFLINE · SAVED SCORE" : "ONLINE"}</span>
           </div>
           <p className="ai-intro">Ask about the live score, run rate, innings and match situation.</p>
           {aiMessages.length === 0 && (
