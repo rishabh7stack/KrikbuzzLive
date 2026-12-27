@@ -105,13 +105,7 @@ public class GeminiService {
                     )
             );
 
-            Map<?, ?> response = webClient.post()
-                    .uri("/v1beta/models/" + model + ":generateContent")
-                    .header("x-goog-api-key", apiKey)
-                    .bodyValue(request)
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .block(Duration.ofSeconds(30));
+            Map<?, ?> response = requestGeminiWithRetry(request);
 
             if (response == null) {
                 throw new IllegalStateException(
@@ -220,6 +214,49 @@ public class GeminiService {
                     e.getMessage());
             throw e;
         }
+    }
+
+    private Map<?, ?> requestGeminiWithRetry(Map<String, Object> request) {
+        final int maxAttempts = 3;
+
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                return webClient.post()
+                        .uri("/v1beta/models/" + model + ":generateContent")
+                        .header("x-goog-api-key", apiKey)
+                        .bodyValue(request)
+                        .retrieve()
+                        .bodyToMono(Map.class)
+                        .block(Duration.ofSeconds(20));
+
+            } catch (WebClientResponseException e) {
+                int status = e.getStatusCode().value();
+                boolean temporaryServerError =
+                        status == 502 || status == 503 || status == 504;
+
+                if (!temporaryServerError || attempt == maxAttempts) {
+                    throw e;
+                }
+
+                long backoffMs = attempt * 750L;
+                log.warn(
+                        "Gemini temporary HTTP {} on attempt {}/{}. Retrying in {} ms.",
+                        status, attempt, maxAttempts, backoffMs
+                );
+
+                try {
+                    Thread.sleep(backoffMs);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(
+                            "Interrupted while retrying Gemini request.",
+                            interrupted
+                    );
+                }
+            }
+        }
+
+        throw new IllegalStateException("Gemini retry attempts exhausted.");
     }
 
     public Map<Long, String> generateBallCommentaries(List<Ball> balls) {
