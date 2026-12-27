@@ -647,14 +647,30 @@ const connectWebSocket = () => {
 
         lastSeqRef.current = sequence;
 
-        if (ball.wicket && wicketAlertsEnabled && "Notification" in window && Notification.permission === "granted") {
-          navigator.serviceWorker.ready.then(registration => registration.showNotification("WICKET! · Krikbuzz Live", {
+        // Notification.permission is the source of truth. Do not depend on
+        // React state captured when the WebSocket was first connected.
+        if (ball.wicket && "Notification" in window && Notification.permission === "granted") {
+          const notificationOptions = {
             body: ball.commentary || `Wicket in innings ${ball.innings || currentInnings} at over ${ball.overNumber ?? "—"}.`,
             icon: "/pwa-icon.svg",
             badge: "/pwa-icon.svg",
             tag: `krikbuzz-wicket-${message.seq}`,
             data: { url: "/" }
-          })).catch(error => console.warn("Wicket notification failed:", error));
+          };
+          if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.getRegistration()
+              .then(registration => registration
+                ? registration.showNotification("WICKET! · Krikbuzz Live", notificationOptions)
+                : new Notification("WICKET! · Krikbuzz Live", notificationOptions))
+              .catch(error => {
+                console.warn("Service-worker notification failed; trying page notification:", error);
+                try { new Notification("WICKET! · Krikbuzz Live", notificationOptions); }
+                catch (fallbackError) { console.warn("Wicket notification failed:", fallbackError); }
+              });
+          } else {
+            try { new Notification("WICKET! · Krikbuzz Live", notificationOptions); }
+            catch (error) { console.warn("Wicket notification failed:", error); }
+          }
         }
 
         setCommentaries(previous => [
