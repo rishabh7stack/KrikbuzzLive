@@ -49,7 +49,7 @@ function App() {
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const recognitionRef = useRef(null);
   const voiceTranscriptRef = useRef("");
-  const voiceManualStopRef = useRef(false);
+  const voiceSilenceTimerRef = useRef(null);
 
   const [match, setMatch] = useState(null);
   const [score, setScore] = useState(INITIAL_SCORE);
@@ -229,7 +229,7 @@ function App() {
 
     window.speechSynthesis?.cancel();
     voiceTranscriptRef.current = "";
-    voiceManualStopRef.current = false;
+    if (voiceSilenceTimerRef.current) window.clearTimeout(voiceSilenceTimerRef.current);
     const recognition = new SpeechRecognition();
     recognition.lang = "en-IN";
     recognition.continuous = true;
@@ -250,7 +250,7 @@ function App() {
       }
     };
     recognition.onresult = (event) => {
-      // Keep only finalized speech segments. Interim results can change as you speak.
+      // Merge finalized speech segments into one question.
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i];
         if (result.isFinal) {
@@ -260,22 +260,29 @@ function App() {
           }
         }
       }
+
+      // Every new speech result resets the 3-second silence countdown.
+      if (voiceSilenceTimerRef.current) window.clearTimeout(voiceSilenceTimerRef.current);
+      voiceSilenceTimerRef.current = window.setTimeout(() => {
+        voiceSilenceTimerRef.current = null;
+        recognition.stop();
+      }, 3000);
     };
     recognition.onend = () => {
       setVoiceListening(false);
       recognitionRef.current = null;
+      if (voiceSilenceTimerRef.current) {
+        window.clearTimeout(voiceSilenceTimerRef.current);
+        voiceSilenceTimerRef.current = null;
+      }
       const transcript = voiceTranscriptRef.current.trim();
       voiceTranscriptRef.current = "";
 
-      // Only the second mic tap sends the captured question.
-      if (voiceManualStopRef.current && transcript) {
+      // Send the complete phrase automatically after the silence timeout ends recognition.
+      if (transcript) {
         setAiQuestion(transcript);
         askMatchAI(null, transcript);
-      } else if (transcript) {
-        // If the browser ends recognition by itself, keep the transcript editable.
-        setAiQuestion(transcript);
       }
-      voiceManualStopRef.current = false;
     };
 
     try {
@@ -1286,18 +1293,11 @@ window.addEventListener("online", handleOnline);
             <button
               type="button"
               className={`ai-mic-button${voiceListening ? " recording" : ""}`}
-              onClick={() => {
-                if (voiceListening) {
-                  voiceManualStopRef.current = true;
-                  recognitionRef.current?.stop();
-                } else {
-                  startVoiceQuestion();
-                }
-              }}
-              disabled={aiLoading}
-              aria-label={voiceListening ? "Stop recording and send question" : "Start voice recording"}
-              title={voiceListening ? "Tap to stop and send" : "Tap to record"}
-            >{voiceListening ? "■" : "🎙"}</button>
+              onClick={startVoiceQuestion}
+              disabled={aiLoading || voiceListening}
+              aria-label="Start voice recording"
+              title={voiceListening ? "Listening — sends automatically after 3 seconds of silence" : "Tap to record"}
+            >{voiceListening ? "●" : "🎙"}</button>
             <button type="submit" disabled={!aiQuestion.trim() || aiLoading || voiceListening} aria-label="Send question">{aiLoading ? "…" : "➤"}</button>
           </form>
           <div className="ai-voice-controls">
