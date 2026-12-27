@@ -1117,6 +1117,42 @@ button:disabled {
   background: #65efa0;
 }
 
+.ai-input-form .ai-mic-button {
+  background: #23303a;
+  color: #a9c4b5;
+  border: 1px solid #42535e;
+  font-size: 17px;
+}
+
+.ai-input-form .ai-mic-button:hover {
+  background: #1d3b2b;
+  color: #78e99d;
+}
+
+.ai-input-form .ai-mic-button.recording,
+.ai-input-form.is-listening .ai-mic-button {
+  background: #642d35;
+  color: #fff;
+  border-color: #f16b78;
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+
+.ai-input-form.is-listening {
+  border-color: #f16b78;
+  box-shadow: 0 0 0 2px rgba(241, 107, 120, .12);
+}
+
+.ai-voice-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+@keyframes mic-pulse {
+  50% { box-shadow: 0 0 0 5px rgba(241, 107, 120, .18); }
+}
+
 .ai-disclaimer {
   display: block;
   text-align: center;
