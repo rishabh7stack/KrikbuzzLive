@@ -4,7 +4,8 @@ A mobile-first, real-time cricket match centre with live score updates, ball-by-
 
 ## Live demo
 
-- Frontend: https://krikbuzz-live-2027.netlify.app
+- Frontend (active): https://krikbuzz-live.pages.dev
+- Previous frontend deployment: Netlify (not the active link)
 - Backend health: https://krikbuzz-live-backend-caf1.onrender.com/api/health
 - Repository: https://github.com/rishabh7stack/KrikbuzzLive
 
@@ -14,25 +15,25 @@ The demo match is a simulated India vs Australia T20 fixture. It is not an offic
 
 | Feature | Implementation | Status |
 |---|---|---|
-| Signup and login | Spring Security, BCrypt password hashing, JWT | Implemented; verify again in production before judging |
+| Signup and login | Spring Security, BCrypt password hashing, JWT | Implemented; normal and fresh-user/incognito flow checked by project author |
 | Match centre | Spring Boot REST API and PostgreSQL | Implemented; demo match bootstrap is present |
 | Ball simulator | Scheduled server-side simulator (3-second interval) | Implemented for demo data |
-| Live updates | WebSocket endpoint `/ws`, sequence-based missed-ball replay | Implemented; production reconnect/resume needs final verification |
+| Live updates | WebSocket endpoint `/ws`, sequence-based missed-ball replay | Implemented; reconnect/resume regression testing remains advisable |
 | Score summary | Innings-aware score calculation | Implemented |
 | Ball-by-ball feed | Ball REST endpoints and WebSocket events | Implemented |
 | Match AI | Gemini API with database-grounded prompt, cache and request limits | Requires `GEMINI_API_KEY`; verify provider/model availability |
-| Predictions | Per-user, per-over prediction records and scoring | Implemented; end-to-end production verification pending |
-| Leaderboard | Match leaderboard endpoint | Implemented; end-to-end production verification pending |
-| Fan chat | Persisted match chat plus live WebSocket broadcast | Implemented; end-to-end production verification pending |
+| Predictions | Per-user, per-over prediction records and scoring | Implemented; project author previously exercised the feature |
+| Leaderboard | Match leaderboard endpoint | Implemented; project author previously exercised the feature |
+| Fan chat | Persisted match chat plus live WebSocket broadcast | Implemented; project author previously exercised the feature |
 | Admin commentary monitoring | Queue inspection and retry endpoints | Implemented; requires ADMIN role |
 | Voice Ask the Match | Browser speech recognition with automatic submit after 3 seconds of silence; spoken AI replies | Implemented; browser speech support and microphone permission required |
-| PWA install support | Web app manifest, install icons, service worker and cached app shell | Implemented in repository; production deployment and install verification pending |
-| Offline scorecard | Last saved match score, innings, overs and run rate stored locally and shown offline | Implemented in repository; offline browser verification pending |
-| Wicket push alerts | Opt-in browser notification permission and service-worker notifications on wicket events | Implemented in repository; requires notification permission and a supported browser; production verification pending |
+| PWA install support | Web app manifest, install icons, service worker and cached app shell | Implemented; production app shell loaded successfully; install prompt behavior may vary by browser |
+| Offline scorecard | Last saved match score, innings, overs and run rate stored locally and shown offline | Implemented and manually verified by project author with internet disabled |
+| Wicket push alerts | Opt-in browser notification permission and service-worker notifications on wicket events | Experimental; notification delivery was unreliable during manual testing. Do not rely on this feature |
 
 ## Architecture at a glance
 
-- **Frontend:** React 19 + Vite, deployed on Netlify.
+- **Frontend:** React 19 + Vite, deployed on Cloudflare Pages (`https://krikbuzz-live.pages.dev`).
 - **Backend:** Java 25, Spring Boot 4, Spring MVC/WebFlux WebClient, Spring Security, JPA and WebSocket, deployed on Render (Docker-based service).
 - **Database:** PostgreSQL (Neon).
 - **AI:** Gemini API, called by the backend only. The API key must never be placed in frontend variables.
@@ -176,8 +177,11 @@ There are no shared, hard-coded public test credentials in this repository. For 
 
 ## Deployment notes
 
-- Netlify build settings: base directory `frontend`, build command `npm run build`, publish directory `dist`.
-- Netlify build variables: `VITE_API_BASE_URL` and `VITE_WS_BASE_URL`.
+- Cloudflare Pages project: connect this repository's `main` branch.
+- Cloudflare Pages root directory: `frontend`.
+- Build command: `npm run build`.
+- Build output directory: `dist`.
+- Required frontend build variables: `VITE_API_BASE_URL=https://krikbuzz-live-backend-caf1.onrender.com` and `VITE_WS_BASE_URL=wss://krikbuzz-live-backend-caf1.onrender.com`.
 - Render backend variables: database URL/username/password, JWT secret, frontend origin and optional Gemini key. Refer to `.env.example`.
 - Neon PostgreSQL stores application records.
 - The Light Cloud backend service is retained separately; the frontend's active API and WebSocket configuration points to Render.
@@ -185,7 +189,7 @@ There are no shared, hard-coded public test credentials in this repository. For 
 
 ## Verification notes
 
-A successful production health check was observed at `GET /api/health` returning `{"status":"ok"}`. The frontend was observed loading and reaching the authenticated dashboard in a normal browser session. Full incognito, cross-browser, load, WebSocket reconnect and all-feature regression checks are still required before claiming final production readiness.
+A successful production health check was observed at `GET /api/health` returning `{"status":"ok"}`. The project author verified the active Cloudflare Pages frontend in a normal authenticated browser session, completed a fresh-user/incognito check, and manually verified that the saved scorecard appears after taking the browser offline. Voice Ask the Match was also exercised in the browser. These are manual checks, not an automated regression suite. Cross-browser coverage, load testing, and thorough WebSocket reconnect/resume testing remain outstanding. Browser notification delivery was unreliable during testing and is documented as experimental.
 
 ## Security
 
