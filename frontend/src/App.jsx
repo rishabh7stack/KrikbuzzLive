@@ -49,6 +49,7 @@ function App() {
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const recognitionRef = useRef(null);
   const voiceTranscriptRef = useRef("");
+  const voiceManualStopRef = useRef(false);
 
   const [match, setMatch] = useState(null);
   const [score, setScore] = useState(INITIAL_SCORE);
@@ -228,6 +229,7 @@ function App() {
 
     window.speechSynthesis?.cancel();
     voiceTranscriptRef.current = "";
+    voiceManualStopRef.current = false;
     const recognition = new SpeechRecognition();
     recognition.lang = "en-IN";
     recognition.continuous = true;
@@ -261,14 +263,19 @@ function App() {
     };
     recognition.onend = () => {
       setVoiceListening(false);
+      recognitionRef.current = null;
       const transcript = voiceTranscriptRef.current.trim();
       voiceTranscriptRef.current = "";
-      recognitionRef.current = null;
-      // Submit once, after listening has ended, rather than sending each speech segment.
-      if (transcript) {
+
+      // Only the second mic tap sends the captured question.
+      if (voiceManualStopRef.current && transcript) {
         setAiQuestion(transcript);
         askMatchAI(null, transcript);
+      } else if (transcript) {
+        // If the browser ends recognition by itself, keep the transcript editable.
+        setAiQuestion(transcript);
       }
+      voiceManualStopRef.current = false;
     };
 
     try {
@@ -1267,14 +1274,33 @@ window.addEventListener("online", handleOnline);
             {aiLoading && <div className="ai-thinking"><span /> Match AI is thinking...</div>}
           </div>
           {aiError && <p className="error" role="alert">{aiError}</p>}
-          <form className="ai-input-form" onSubmit={askMatchAI}>
-            <input value={aiQuestion} onChange={event => setAiQuestion(event.target.value)} placeholder="Ask Match AI..." maxLength={500} aria-label="Ask Match AI" />
-            <button type="submit" disabled={!aiQuestion.trim() || aiLoading} aria-label="Send question">{aiLoading ? "…" : "➤"}</button>
+          <form className={`ai-input-form${voiceListening ? " is-listening" : ""}`} onSubmit={askMatchAI}>
+            <input
+              value={aiQuestion}
+              onChange={event => setAiQuestion(event.target.value)}
+              placeholder={voiceListening ? "Listening… tap the mic to send" : "Ask Match AI..."}
+              maxLength={500}
+              aria-label="Ask Match AI"
+              disabled={voiceListening}
+            />
+            <button
+              type="button"
+              className={`ai-mic-button${voiceListening ? " recording" : ""}`}
+              onClick={() => {
+                if (voiceListening) {
+                  voiceManualStopRef.current = true;
+                  recognitionRef.current?.stop();
+                } else {
+                  startVoiceQuestion();
+                }
+              }}
+              disabled={aiLoading}
+              aria-label={voiceListening ? "Stop recording and send question" : "Start voice recording"}
+              title={voiceListening ? "Tap to stop and send" : "Tap to record"}
+            >{voiceListening ? "■" : "🎙"}</button>
+            <button type="submit" disabled={!aiQuestion.trim() || aiLoading || voiceListening} aria-label="Send question">{aiLoading ? "…" : "➤"}</button>
           </form>
-          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}>
-            <button type="button" className="view-all" onClick={voiceListening ? () => recognitionRef.current?.stop() : startVoiceQuestion} disabled={aiLoading}>
-              {voiceListening ? "■ Stop listening" : "🎙 Ask by voice"}
-            </button>
+          <div className="ai-voice-controls">
             <button type="button" className="view-all" onClick={() => {
               const next = !voiceEnabled;
               setVoiceEnabled(next);
