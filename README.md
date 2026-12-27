@@ -5,7 +5,7 @@ A mobile-first, real-time cricket match centre with live score updates, ball-by-
 ## Live demo
 
 - Frontend: https://krikbuzz-live-2027.netlify.app
-- Backend health: https://main-krikbuzz-backend-rishabhs-workspace.light-cloud.io/api/health
+- Backend health: https://krikbuzz-live-backend-caf1.onrender.com/api/health
 - Repository: https://github.com/rishabh7stack/KrikbuzzLive
 
 The demo match is a simulated India vs Australia T20 fixture. It is not an official live sports data feed.
@@ -29,7 +29,7 @@ The demo match is a simulated India vs Australia T20 fixture. It is not an offic
 ## Architecture at a glance
 
 - **Frontend:** React 19 + Vite, deployed on Netlify.
-- **Backend:** Java 25, Spring Boot 4, Spring MVC/WebFlux WebClient, Spring Security, JPA and WebSocket, deployed as a Docker service on Light Cloud.
+- **Backend:** Java 25, Spring Boot 4, Spring MVC/WebFlux WebClient, Spring Security, JPA and WebSocket, deployed on Render (Docker-based service).
 - **Database:** PostgreSQL (Neon).
 - **AI:** Gemini API, called by the backend only. The API key must never be placed in frontend variables.
 - **Authentication:** JWT bearer tokens; passwords are BCrypt-hashed before persistence.
@@ -174,8 +174,9 @@ There are no shared, hard-coded public test credentials in this repository. For 
 
 - Netlify build settings: base directory `frontend`, build command `npm run build`, publish directory `dist`.
 - Netlify build variables: `VITE_API_BASE_URL` and `VITE_WS_BASE_URL`.
-- Light Cloud backend variables: database URL/username/password, JWT secret, frontend origin and optional Gemini key. Refer to `.env.example`.
+- Render backend variables: database URL/username/password, JWT secret, frontend origin and optional Gemini key. Refer to `.env.example`.
 - Neon PostgreSQL stores application records.
+- The Light Cloud backend service is retained separately; the frontend's active API and WebSocket configuration points to Render.
 - Free hosting tiers may sleep, restart, enforce usage quotas or change availability. Continuous uptime is not guaranteed by the hosting provider's free plan.
 
 ## Verification notes
