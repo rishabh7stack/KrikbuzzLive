@@ -1497,6 +1497,42 @@ case "Dashboard":
 
   // ---------------- MAIN UI ----------------
 
+  if (!isAuthenticated && isOffline && offlineSnapshot?.score) {
+    return (
+      <main style={{
+        minHeight: "100vh", padding: 24, background: "#080e13",
+        color: "#f4f5f7", fontFamily: "Inter, sans-serif"
+      }}>
+        <section style={{
+          maxWidth: 560, margin: "8vh auto", padding: 28, borderRadius: 18,
+          background: "#111a29", border: "1px solid #34435a"
+        }}>
+          <div style={{ color: "#36dfa2", fontWeight: 800, letterSpacing: 1 }}>KRIKBUZZ LIVE</div>
+          <p style={{ color: "#f4d58d", fontSize: 13, margin: "18px 0 8px" }}>● OFFLINE · LAST SAVED SCORE</p>
+          <h1 style={{ margin: "0 0 8px", fontSize: 22 }}>Saved match scorecard</h1>
+          <p style={{ color: "#94a3b8", margin: "0 0 24px" }}>
+            {offlineSnapshot.match?.venue || "Demo Cricket Stadium"}
+          </p>
+          <div style={{ fontSize: 42, fontWeight: 800, letterSpacing: -1 }}>
+            {offlineSnapshot.score.runs}/{offlineSnapshot.score.wickets}
+          </div>
+          <p style={{ color: "#cbd5e1", margin: "4px 0 18px" }}>
+            India · Innings {offlineSnapshot.currentInnings || 1}
+          </p>
+          <div style={{ color: "#cbd5e1", display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <span>{offlineSnapshot.score.overs} overs</span>
+            <span>RR {offlineSnapshot.score.runRate}</span>
+            <span>{offlineSnapshot.score.legalBalls} legal balls</span>
+          </div>
+          <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 22 }}>
+            Last saved: {offlineSnapshot.savedAt ? new Date(offlineSnapshot.savedAt).toLocaleString() : "Time unavailable"}.
+            Reconnect to the internet and sign in to resume live updates.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <main style={{
